@@ -1,0 +1,65 @@
+"""Admin tasdig'i: botga kelgan tugma bosishlarini o'qib, tasdiqlangan postlarni kanalga ko'chiradi.
+
+- Admin botga "/start KOD" yozsa (KOD sozlamalar.json → tasdiq.kod), o'sha chat shu kanal uchun admin bo'ladi.
+- "✅ Kanalga chiqarish" → copyMessages (rasm/video/dumaloq/albom o'zgarishsiz) kanalga.
+- "❌ Bekor" → hech narsa chiqmaydi.
+"""
+import json
+import time
+
+from umumiy import _tg, holat_oqi, holat_yoz, log, secret, sozlamalar
+
+
+def main():
+    s = sozlamalar()
+    t = s.get("tasdiq", {})
+    holat = holat_oqi("tasdiq", {"admin": {}, "kutmoqda": {}, "offset": {}})
+    for kod, brend in s["brendlar"].items():
+        bot = secret(brend["bot_secret"], majburiy=False)
+        if not bot:
+            continue
+        kanal = brend["kanal"]
+        if kanal not in holat["admin"]:
+            me = _tg(bot, "getMe") or {}
+            log(f"{kanal}: tasdiqlovchi hali yo'q. Botga yozing: @{me.get('username')} → /start {t.get('kod')}")
+        yangilar = _tg(bot, "getUpdates", {"offset": holat["offset"].get(kod, 0), "timeout": 0,
+                                           "allowed_updates": json.dumps(["message", "callback_query"])}) or []
+        for u in yangilar:
+            holat["offset"][kod] = u["update_id"] + 1
+            msg = u.get("message") or {}
+            if msg.get("chat", {}).get("type") == "private" and (msg.get("text") or "").strip() == f"/start {t.get('kod')}":
+                holat["admin"][kanal] = msg["chat"]["id"]
+                _tg(bot, "sendMessage", {"chat_id": msg["chat"]["id"],
+                                         "text": f"✅ Siz {kanal} uchun tasdiqlovchisiz. Har bir post avval shu yerga keladi."})
+                log(f"{kanal}: admin ro'yxatdan o'tdi")
+                continue
+            cb = u.get("callback_query")
+            if not cb:
+                continue
+            chat = cb["message"]["chat"]["id"]
+            if chat != holat["admin"].get(kanal):
+                _tg(bot, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Ruxsat yo'q"})
+                continue
+            amal, kalit = cb["data"].split(":", 1)
+            k = holat["kutmoqda"].pop(f"{kanal}|{kalit}", None)
+            if not k:
+                _tg(bot, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Bu post allaqachon ko'rib chiqilgan yoki eskirgan"})
+                continue
+            if amal == "ok":
+                ok = _tg(bot, "copyMessages", {"chat_id": kanal, "from_chat_id": chat, "message_ids": json.dumps(k["ids"])})
+                matn = f"✅ {kanal} kanaliga chiqdi" if ok else "⚠️ Kanalga chiqmadi, botning kanal huquqlarini tekshiring"
+                if not ok:
+                    holat["kutmoqda"][f"{kanal}|{kalit}"] = k
+            else:
+                matn = "❌ Bekor qilindi"
+            _tg(bot, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": matn})
+            _tg(bot, "editMessageText", {"chat_id": chat, "message_id": cb["message"]["message_id"], "text": matn})
+            log(f"{kanal}: {kalit} → {matn}")
+    # eskirganlarni tozalash
+    chegara = time.time() - t.get("kutish_soat", 48) * 3600
+    holat["kutmoqda"] = {k: v for k, v in holat["kutmoqda"].items() if v["vaqt"] > chegara}
+    holat_yoz("tasdiq", holat)
+
+
+if __name__ == "__main__":
+    main()
