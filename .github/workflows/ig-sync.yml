@@ -1,0 +1,31 @@
+name: Instagram → Telegram (reels, post, storis)
+on:
+  schedule: [{cron: "*/20 * * * *"}]
+  workflow_dispatch:
+concurrency: {group: holat, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests
+      - run: python avto/ig_sync.py
+        env:
+          TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
+          TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+          IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}
+          IG_TOKEN_ARJA_XIVA: ${{ secrets.IG_TOKEN_ARJA_XIVA }}
+          IG_TOKEN_ARJA_HAZORASP: ${{ secrets.IG_TOKEN_ARJA_HAZORASP }}
+          IG_TOKEN_TB_MOBILE: ${{ secrets.IG_TOKEN_TB_MOBILE }}
+          IG_TOKEN_TB_UZ: ${{ secrets.IG_TOKEN_TB_UZ }}
+          IG_TOKEN_TB_QOSHKOPIR: ${{ secrets.IG_TOKEN_TB_QOSHKOPIR }}
+          IG_TOKEN_TB_MEBEL: ${{ secrets.IG_TOKEN_TB_MEBEL }}
+      - name: Holatni saqlash
+        if: always()
+        run: |
+          git config user.name "kanal-avto"; git config user.email "kanal-avto@users.noreply.github.com"
+          git add holat && git diff --cached --quiet || (git commit -qm "holat: ig" && git pull -q --rebase && git push -q)

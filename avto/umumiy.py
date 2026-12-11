@@ -1,0 +1,116 @@
+"""Umumiy yordamchilar: sozlamalar, holat fayllari, Telegram yuborish."""
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+import requests
+
+ILDIZ = Path(__file__).resolve().parent.parent
+HOLAT = ILDIZ / "holat"
+HOLAT.mkdir(exist_ok=True)
+
+
+def sozlamalar():
+    return json.loads((ILDIZ / "sozlamalar.json").read_text(encoding="utf-8"))
+
+
+def holat_oqi(nom, default):
+    f = HOLAT / f"{nom}.json"
+    if f.exists():
+        return json.loads(f.read_text(encoding="utf-8"))
+    return default
+
+
+def holat_yoz(nom, data):
+    (HOLAT / f"{nom}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def secret(nom, majburiy=True):
+    v = os.environ.get(nom, "").strip()
+    if not v and majburiy:
+        log(f"OGOHLANTIRISH: {nom} secret topilmadi")
+    return v
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ---------- Telegram ----------
+
+def tg(bot_token, metod, data=None, files=None, urinish=3):
+    url = f"https://api.telegram.org/bot{bot_token}/{metod}"
+    for i in range(urinish):
+        r = requests.post(url, data=data, files=files, timeout=120)
+        j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {"ok": False, "description": r.text[:200]}
+        if j.get("ok"):
+            return j["result"]
+        retry = (j.get("parameters") or {}).get("retry_after")
+        if retry:
+            time.sleep(int(retry) + 1)
+            continue
+        log(f"Telegram {metod} xato: {j.get('description')}")
+        time.sleep(3)
+    return None
+
+
+# ---------- Matn ----------
+
+def cta(brend, tur=None):
+    """Har postga qo'shiladigan CTA: qo'ng'iroq yoki do'konga kelish (navbatma-navbat)."""
+    if tur is None:
+        tur = "qongiroq" if int(time.time() // 86400) % 2 == 0 else "dokon"
+    if tur == "qongiroq":
+        return f"📞 Batafsil ma'lumot va buyurtma uchun qo'ng'iroq qiling: {brend['telefon']}\n{brend['qoshimcha']}"
+    return f"📍 Do'konimizga keling, mutaxassislarimiz tanlashga yordam beradi.\n{brend['manzil']}\n📞 {brend['telefon']}"
+
+
+TELEFON_RE = re.compile(r"(\+?998[\s\-]?)?\(?\d{2}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}")
+
+
+def _taqiq_bor(matn, brend):
+    """Boshqa brend nomi yoki telefoni bormi. Raqamli taqiqlar faqat raqamlar bo'yicha solishtiriladi."""
+    past = matn.lower().replace(" ", "")
+    raqamlar = re.sub(r"\D", "", matn)
+    for t in brend["taqiqlangan"]:
+        if t.isdigit():
+            if t in raqamlar:
+                return True
+        elif " " in t:  # "77 79" kabi qisqa raqam: bo'shliqlari bilan
+            if t in re.sub(r"\s+", " ", matn.lower()):
+                return True
+        elif t in past:
+            return True
+    return False
+
+
+def toza_caption(matn, brend, limit=700):
+    """Instagram captionni kanalga moslash: hashtag va boshqa brend izlarini olib tashlash."""
+    if not matn:
+        return ""
+    qatorlar = []
+    for q in matn.splitlines():
+        if _taqiq_bor(q, brend):
+            continue  # boshqa brend nomi yoki telefoni bor qator — tashlanadi
+        q = re.sub(r"#\S+", "", q)
+        q = re.sub(r"@\S+", "", q)
+        q = TELEFON_RE.sub("", q)  # telefonni CTA'da o'zimiz beramiz
+        q = q.strip(" .,-–|")
+        if q:
+            qatorlar.append(q)
+    t = "\n".join(qatorlar).strip()
+    if len(t) > limit:
+        t = t[:limit].rsplit(" ", 1)[0] + "…"
+    return t
+
+
+def brend_tekshir(matn, brend):
+    """Yakuniy matnda boshqa brend izi qolmaganini tekshiradi."""
+    return not _taqiq_bor(matn, brend)
+
+
+def som(n):
+    return f"{int(round(n)):,}".replace(",", " ") + " so'm"

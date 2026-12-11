@@ -1,0 +1,22 @@
+name: Instagram tokenlarni yangilash (haftalik)
+on:
+  schedule: [{cron: "0 3 * * 1"}]
+  workflow_dispatch:
+jobs:
+  token:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests && python avto/token_yangila.py
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}
+          IG_TOKEN_ARJA_XIVA: ${{ secrets.IG_TOKEN_ARJA_XIVA }}
+          IG_TOKEN_ARJA_HAZORASP: ${{ secrets.IG_TOKEN_ARJA_HAZORASP }}
+          IG_TOKEN_TB_MOBILE: ${{ secrets.IG_TOKEN_TB_MOBILE }}
+          IG_TOKEN_TB_UZ: ${{ secrets.IG_TOKEN_TB_UZ }}
+          IG_TOKEN_TB_QOSHKOPIR: ${{ secrets.IG_TOKEN_TB_QOSHKOPIR }}
+          IG_TOKEN_TB_MEBEL: ${{ secrets.IG_TOKEN_TB_MEBEL }}

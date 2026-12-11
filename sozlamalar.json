@@ -1,0 +1,152 @@
+{
+ "_izoh": "Ikkala brend hech qachon aralashmaydi: har kanal faqat o'z akkauntlari va o'z kontaktlari bilan ishlaydi.",
+ "brendlar": {
+  "arja": {
+   "kanal": "@arjamobile",
+   "bot_secret": "TG_BOT_ARJA",
+   "nomi": "ARJA",
+   "telefon": "+998 62 227 77 99",
+   "manzil": "Urganch: Dehqon bozor 5-blok (Ko'hna hammom ro'parasi) va Tojmahal. Filiallar: Xiva, Hazorasp",
+   "qoshimcha": "Guruh: t.me/arjamobile_gr",
+   "taqiqlangan": [
+    "texnobozor",
+    "2277779",
+    "texnobozorbotbot",
+    "texnobozor_mobile",
+    "77 79"
+   ],
+   "rang": {
+    "fon": "#0A0A0A",
+    "fon2": "#0F1F33",
+    "urgu": "#C5E3FE",
+    "matn": "#FFFFFF"
+   },
+   "logo": "shablon/arja_logo_white.png",
+   "akkauntlar": [
+    {
+     "nom": "arja.mobile",
+     "token_secret": "IG_TOKEN_ARJA_MOBILE"
+    },
+    {
+     "nom": "arja.xiva",
+     "token_secret": "IG_TOKEN_ARJA_XIVA"
+    },
+    {
+     "nom": "arja.hazorasp",
+     "token_secret": "IG_TOKEN_ARJA_HAZORASP"
+    }
+   ]
+  },
+  "texnobozor": {
+   "kanal": "@texnobozor_mobile",
+   "bot_secret": "TG_BOT_TB",
+   "nomi": "TEXNOBOZOR",
+   "telefon": "+998 62 227 77 79",
+   "manzil": "Urganch, Pahlavon Mahmud ko'chasi 42. Filiallar: Qo'shko'pir, Xonqa",
+   "qoshimcha": "Onlayn buyurtma: @texnobozorbotbot",
+   "taqiqlangan": [
+    "arja",
+    "2277799",
+    "arjamobile",
+    "77 99"
+   ],
+   "rang": {
+    "fon": "#111111",
+    "fon2": "#2A2A2A",
+    "urgu": "#E3262F",
+    "matn": "#FFFFFF"
+   },
+   "logo": "shablon/texnobozor_logo.jpg",
+   "akkauntlar": [
+    {
+     "nom": "texnobozor.mobile",
+     "token_secret": "IG_TOKEN_TB_MOBILE"
+    },
+    {
+     "nom": "texnobozor.uz",
+     "token_secret": "IG_TOKEN_TB_UZ"
+    },
+    {
+     "nom": "texnobozor.qoshkopir",
+     "token_secret": "IG_TOKEN_TB_QOSHKOPIR"
+    },
+    {
+     "nom": "texnobozor.mebel",
+     "token_secret": "IG_TOKEN_TB_MEBEL"
+    }
+   ]
+  }
+ },
+ "instagram": {
+  "reels_va_postlar": true,
+  "storis_dumaloq": true,
+  "storis_kuniga_max": 6,
+  "dumaloq_kesish": "markaz",
+  "birinchi_ishga_tushganda_eskilarini_tashlamaslik": true
+ },
+ "narx_post": {
+  "baza_url": "https://texnobozor-hr.tailcb8686.ts.net/smm/bot/v1/katalog",
+  "kompaniya": "arja",
+  "kategoriyalar": [
+   "Smartfonlar",
+   "B/U (ishlatilgan)"
+  ],
+  "modellar_soni": 6,
+  "hafta_kunlari": {
+   "0": {
+    "sarlavha": "Bugungi narxlar: iPhone",
+    "brendlar": [
+     "Apple"
+    ],
+    "bu": false
+   },
+   "1": {
+    "sarlavha": "Bugungi narxlar: Samsung",
+    "brendlar": [
+     "Samsung"
+    ],
+    "bu": false
+   },
+   "2": {
+    "sarlavha": "Bugungi narxlar: Xiaomi, Redmi, Poco",
+    "brendlar": [
+     "Xiaomi",
+     "Redmi",
+     "Poco"
+    ],
+    "bu": false
+   },
+   "3": {
+    "sarlavha": "Bugungi narxlar: Honor",
+    "brendlar": [
+     "Honor"
+    ],
+    "bu": false
+   },
+   "4": {
+    "sarlavha": "Hamyonbop smartfonlar",
+    "brendlar": [],
+    "bu": false,
+    "arzonlari": true
+   },
+   "5": {
+    "sarlavha": "Kafolatli b/u iPhone va Samsung",
+    "brendlar": [
+     "Apple",
+     "Samsung"
+    ],
+    "bu": true
+   },
+   "6": {
+    "sarlavha": "Haftaning ommabop modellari",
+    "brendlar": [
+     "Apple",
+     "Samsung",
+     "Honor",
+     "Xiaomi"
+    ],
+    "bu": false
+   }
+  }
+ }
+}

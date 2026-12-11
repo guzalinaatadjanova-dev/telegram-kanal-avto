@@ -1,0 +1,25 @@
+name: Kunlik narx posti (09:30 Toshkent)
+on:
+  schedule: [{cron: "30 4 * * *"}]
+  workflow_dispatch:
+concurrency: {group: holat, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  narx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt && python -m playwright install --with-deps chromium
+      - run: python avto/narx_post.py
+        env:
+          NARX_KALIT: ${{ secrets.NARX_KALIT }}
+          TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
+          TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+      - name: Holatni saqlash
+        if: always()
+        run: |
+          git config user.name "kanal-avto"; git config user.email "kanal-avto@users.noreply.github.com"
+          git add holat && git diff --cached --quiet || (git commit -qm "holat: narx" && git pull -q --rebase && git push -q)
