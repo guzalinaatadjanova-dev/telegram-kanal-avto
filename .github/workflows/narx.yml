@@ -2,6 +2,11 @@ name: Kunlik narx posti (09:30 Toshkent)
 on:
   schedule: [{cron: "30 4 * * *"}]
   workflow_dispatch:
+    inputs:
+      sinov:
+        description: "Sinov: kanalga yubormaydi, faqat bazani tekshiradi"
+        type: boolean
+        default: true
 concurrency: {group: holat, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
@@ -13,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt && python -m playwright install --with-deps chromium
-      - run: python avto/narx_post.py
+      - run: python avto/narx_post.py ${{ inputs.sinov && '--sinov' || '' }}
         env:
           NARX_KALIT: ${{ secrets.NARX_KALIT }}
           TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
