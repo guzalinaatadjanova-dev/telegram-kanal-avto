@@ -1,8 +1,11 @@
 {
- "admin": {},
+ "admin": {
+  "@arjamobile": 1743789419,
+  "@texnobozor_mobile": 1743789419
+ },
  "kutmoqda": {},
  "offset": {
-  "arja": 815181968,
-  "texnobozor": 579688819
+  "arja": 815181969,
+  "texnobozor": 579688820
  }
 }
