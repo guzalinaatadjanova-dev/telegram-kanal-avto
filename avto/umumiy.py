@@ -75,7 +75,15 @@ def tasdiqqa_yubor(bot_token, kanal, metod, data, files, t):
 def _tg(bot_token, metod, data=None, files=None, urinish=3):
     url = f"https://api.telegram.org/bot{bot_token}/{metod}"
     for i in range(urinish):
-        r = requests.post(url, data=data, files=files, timeout=120)
+        try:
+            if files:
+                for f in files.values():
+                    f.seek(0)
+            r = requests.post(url, data=data, files=files, timeout=120)
+        except requests.RequestException as e:
+            log(f"Telegram {metod} tarmoq xatosi: {type(e).__name__}")
+            time.sleep(5)
+            continue
         j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {"ok": False, "description": r.text[:200]}
         if j.get("ok"):
             return j["result"]
