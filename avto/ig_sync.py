@@ -8,6 +8,7 @@ Holat holat/ig.json da saqlanadi (qaysi media allaqachon yuborilgan).
 Birinchi ishga tushganda mavjud kontent faqat "ko'rildi" deb belgilanadi, kanalga tashlanmaydi.
 """
 import hashlib
+import os
 import subprocess
 import tempfile
 import time
@@ -126,6 +127,14 @@ def main():
                 continue
 
             elementlar.sort(key=lambda x: x[1].get("timestamp", ""))
+            if os.environ.get("SINOV_AKKAUNT") == akk["nom"]:
+                # Qo'lda sinov: eng oxirgi storis va eng oxirgi reels qayta yuboriladi
+                oxirgi_storis = [m for t, m in elementlar if t == "storis"][-1:]
+                oxirgi_reels = [m for t, m in elementlar if t == "post" and m.get("media_type") == "VIDEO"][-1:]
+                for m in oxirgi_storis + oxirgi_reels:
+                    korilgan.discard(m["id"])
+                    holat["kalitlar"].pop(f"{bnom}:{kalit(m)}", None)
+                birinchi = False
             for tur, m in elementlar:
                 if m["id"] in korilgan:
                     continue

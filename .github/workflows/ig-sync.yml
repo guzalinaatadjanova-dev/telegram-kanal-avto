@@ -2,6 +2,11 @@ name: Instagram → Telegram (reels, post, storis)
 on:
   schedule: [{cron: "*/20 * * * *"}]
   workflow_dispatch:
+    inputs:
+      sinov_akkaunt:
+        description: "Sinov: shu akkauntning oxirgi storis va reelsini qayta yuborish (masalan arja.mobile)"
+        required: false
+        default: ""
 concurrency: {group: holat, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
@@ -15,6 +20,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests
       - run: python avto/ig_sync.py
         env:
+          SINOV_AKKAUNT: ${{ inputs.sinov_akkaunt }}
           TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
           TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
           IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}
