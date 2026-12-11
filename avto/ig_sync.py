@@ -12,11 +12,12 @@ import os
 import subprocess
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
 
+from takror import repostmi
 from umumiy import brend_tekshir, cta, holat_oqi, holat_yoz, log, secret, sozlamalar, tg, toza_caption
 
 GRAPH = "https://graph.instagram.com/v23.0"
@@ -90,9 +91,37 @@ def yubor_post(bot, kanal, brend, m, papka):
     return False
 
 
-def yubor_storis(bot, kanal, s, papka):
+def post_fayllari(postlar, storis_vaqti, papka):
+    """Storisdan oldingi 7 kun ichidagi (eng ko'pi 4 ta) post/reels fayllari: repost tekshiruvi uchun."""
+    natija = []
+    for m in sorted(postlar, key=lambda x: x.get("timestamp", ""), reverse=True):
+        if m.get("timestamp", "") > storis_vaqti or m.get("timestamp", "") < (
+                datetime.fromisoformat(storis_vaqti.replace("+0000", "+00:00")) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S"):
+            continue
+        try:
+            if m.get("media_type") == "VIDEO":
+                f = yuklab_ol(m["media_url"], papka, f"p{m['id']}.mp4")
+                natija.append((f, False, m["id"]))
+            else:
+                url = m.get("media_url") or ((m.get("children") or {}).get("data") or [{}])[0].get("media_url")
+                if url:
+                    natija.append((yuklab_ol(url, papka, f"p{m['id']}.jpg"), True, m["id"]))
+        except Exception as e:  # noqa: BLE001
+            log(f"  post {m['id']} yuklanmadi: {e}")
+        if len(natija) >= 4:
+            break
+    return natija
+
+
+def yubor_storis(bot, kanal, s, papka, postlar=(), faqat_tekshir=False):
     rasm = s.get("media_type") == "IMAGE"
     manba = yuklab_ol(s["media_url"], papka, "s.jpg" if rasm else "s.mp4")
+    pid = repostmi(manba, rasm, post_fayllari(postlar, s.get("timestamp", ""), papka), log=log)
+    if pid:
+        log(f"  storis {s['id']} = post {pid} reposti, kanalga tashlanmaydi")
+        return "repost"
+    if faqat_tekshir:
+        return "repost emas"
     v = dumaloq_video(manba, papka, rasm=rasm)
     with open(v, "rb") as fh:
         return tg(bot, "sendVideoNote", {"chat_id": kanal, "length": "640"}, {"video_note": fh}) is not None
@@ -109,21 +138,36 @@ def main():
         if not bot:
             continue
         kanal = brend["kanal"]
+        # 1) brendning barcha akkauntlaridan o'qish (storis boshqa filial reelsining reposti bo'lishi mumkin)
+        yuklangan = {}
         for akk in brend["akkauntlar"]:
             token = secret(akk["token_secret"], majburiy=False)
             if not token:
                 log(f"{akk['nom']}: token yo'q, o'tkazildi")
                 continue
-            birinchi = akk["nom"] not in holat["korilgan"]
-            korilgan = set(holat["korilgan"].get(akk["nom"], []))
-            elementlar = []
             try:
-                if ig_soz["reels_va_postlar"]:
-                    elementlar += [("post", m) for m in ig_get(token, "me/media", fields=MEDIA_FIELDS, limit=10).get("data", [])]
+                el = [("post", m) for m in ig_get(token, "me/media", fields=MEDIA_FIELDS, limit=10).get("data", [])]
                 if ig_soz["storis_dumaloq"]:
-                    elementlar += [("storis", s) for s in ig_get(token, "me/stories", fields="id,media_type,media_url,timestamp").get("data", [])]
+                    el += [("storis", s) for s in ig_get(token, "me/stories", fields="id,media_type,media_url,timestamp").get("data", [])]
+                yuklangan[akk["nom"]] = el
             except Exception as e:  # noqa: BLE001
                 log(f"{akk['nom']}: Instagram xato: {e}")
+        brend_postlar = [m for el in yuklangan.values() for t, m in el if t == "post"]
+        tekshir = os.environ.get("SINOV_TEKSHIR", "")
+
+        # 2) yangilarini kanalga yuborish
+        for akk in brend["akkauntlar"]:
+            if akk["nom"] not in yuklangan:
+                continue
+            birinchi = akk["nom"] not in holat["korilgan"]
+            korilgan = set(holat["korilgan"].get(akk["nom"], []))
+            elementlar = [x for x in yuklangan[akk["nom"]] if x[0] == "storis" or ig_soz["reels_va_postlar"]]
+            if tekshir == akk["nom"]:  # faqat oxirgi storisni repostga tekshirish, hech narsa yubormaydi
+                for t, m in sorted(elementlar, key=lambda x: x[1].get("timestamp", ""))[::-1]:
+                    if t == "storis":
+                        with tempfile.TemporaryDirectory() as papka:
+                            log(f"TEKSHIRUV {m['id']}: {yubor_storis(bot, kanal, m, papka, brend_postlar, faqat_tekshir=True)}")
+                        break
                 continue
 
             elementlar.sort(key=lambda x: x[1].get("timestamp", ""))
@@ -151,7 +195,7 @@ def main():
                     continue
                 with tempfile.TemporaryDirectory() as papka:
                     try:
-                        ok = yubor_post(bot, kanal, brend, m, papka) if tur == "post" else yubor_storis(bot, kanal, m, papka)
+                        ok = yubor_post(bot, kanal, brend, m, papka) if tur == "post" else yubor_storis(bot, kanal, m, papka, brend_postlar)
                     except Exception as e:  # noqa: BLE001
                         log(f"{akk['nom']}: {m['id']} yuborishda xato: {e}")
                         korilgan.discard(m["id"])  # keyingi safar qayta urinadi
@@ -159,6 +203,8 @@ def main():
                 if not ok:
                     korilgan.discard(m["id"])  # Telegram qabul qilmadi: keyingi safar qayta urinadi
                     continue
+                if ok == "repost":
+                    continue  # ko'rildi deb qoladi, kanalga chiqmaydi
                 if ok:
                     log(f"{akk['nom']} -> {kanal}: {tur} {m['id']} yuborildi")
                     if tur == "post":

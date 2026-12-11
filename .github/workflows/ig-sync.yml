@@ -7,6 +7,10 @@ on:
         description: "Sinov: shu akkauntning oxirgi storis va reelsini qayta yuborish (masalan arja.mobile)"
         required: false
         default: ""
+      sinov_tekshir:
+        description: "Faqat tekshiruv: shu akkauntning oxirgi storisi repostmi (hech narsa yuborilmaydi)"
+        required: false
+        default: ""
 concurrency: {group: holat, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
@@ -17,10 +21,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests numpy opencv-python-headless
       - run: python avto/ig_sync.py
         env:
           SINOV_AKKAUNT: ${{ inputs.sinov_akkaunt }}
+          SINOV_TEKSHIR: ${{ inputs.sinov_tekshir }}
           TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
           TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
           IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}

@@ -64,8 +64,8 @@ def cta(brend, tur=None):
     if tur is None:
         tur = "qongiroq" if int(time.time() // 86400) % 2 == 0 else "dokon"
     if tur == "qongiroq":
-        return f"📞 Batafsil ma'lumot va buyurtma uchun qo'ng'iroq qiling: {brend['telefon']}\n{brend['qoshimcha']}"
-    return f"📍 Do'konimizga keling, mutaxassislarimiz tanlashga yordam beradi.\n{brend['manzil']}\n📞 {brend['telefon']}"
+        return f"📞 Batafsil ma'lumot va buyurtma uchun qo'ng'iroq qiling: {brend['telefon']}\n\n{brend['qoshimcha']}"
+    return f"📍 Do'konimizga keling, mutaxassislarimiz tanlashga yordam beradi.\n{brend['manzil']}\n📞 {brend['telefon']}\n\n{brend['qoshimcha']}"
 
 
 TELEFON_RE = re.compile(r"(\+?998[\s\-]?)?\(?\d{2}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}")
