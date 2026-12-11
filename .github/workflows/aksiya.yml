@@ -1,0 +1,30 @@
+name: Aksiya posti (18:00 Toshkent)
+on:
+  schedule: [{cron: "0 13 * * *"}]
+  workflow_dispatch:
+    inputs:
+      sinov:
+        description: "Sinov: kanalga yubormaydi, faqat bazani tekshiradi"
+        type: boolean
+        default: true
+concurrency: {group: holat, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  aksiya:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt && python -m playwright install --with-deps chromium
+      - run: python avto/aksiya_post.py ${{ inputs.sinov && '--sinov' || '' }}
+        env:
+          NARX_KALIT: ${{ secrets.NARX_KALIT }}
+          TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
+          TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+      - name: Holatni saqlash
+        if: always()
+        run: |
+          git config user.name "kanal-avto"; git config user.email "kanal-avto@users.noreply.github.com"
+          git add holat && git diff --cached --quiet || (git commit -qm "holat: aksiya" && git pull -q --rebase && git push -q)

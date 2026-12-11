@@ -143,7 +143,7 @@ def main():
     for kod, brend in s["brendlar"].items():
         matn = (f"<b>{h.escape(kun['sarlavha'])}</b> ({sana})\n\n"
                 + "\n".join(f"▪️ {h.escape(m['model'])} — {som(m['narx'])} dan" for m in modellar)
-                + "\n\nNarxlar kun davomida o'zgarishi mumkin. Muddatli to'lov mavjud.\n\n" + h.escape(cta(brend)))
+                + "\n\nNarxlar kun davomida o'zgarishi mumkin. Muddatli to'lov mavjud.\n\n" + h.escape(cta(brend), quote=False))
         if not brend_tekshir(matn, brend):
             log(f"{kod}: matnda boshqa brend izi bor, yuborilmadi")
             continue
