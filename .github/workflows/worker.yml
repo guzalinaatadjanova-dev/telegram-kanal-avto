@@ -37,6 +37,7 @@ jobs:
         working-directory: worker
         run: |
           [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && unset CLOUDFLARE_ACCOUNT_ID
+          set -o pipefail
           npx -y wrangler@4 deploy 2>&1 | tee deploy.log
           grep -oE 'https://kanal-avto\.[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 > url.txt
           echo "URL: $(cat url.txt)"
