@@ -72,8 +72,8 @@ async function igRoyxat(env, b) {
   }));
 }
 
-async function ghIshga(env, inputs) {
-  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/qolda.yml/dispatches`, {
+async function ghIshga(env, inputs, wf = "qolda.yml") {
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/${wf}/dispatches`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json", "user-agent": "kanal-avto" },
     body: JSON.stringify({ ref: "main", inputs }),
@@ -92,6 +92,22 @@ async function webhook(req, env, kod) {
     const chat = cb.message?.chat?.id;
     if (chat !== admin) { await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: "Ruxsat yo'q" }); return new Response("ok"); }
     const [amal, birinchi, soni] = (cb.data || "").split(":");
+    if (amal === "ig") {  // botga tashlangan videoni Instagram'ga reels qilib joylash
+      const v = cb.message.reply_to_message;
+      const akk = b.akkauntlar[Number(birinchi)];
+      if (!v?.video || !akk) { await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: "Video topilmadi" }); return new Response("ok"); }
+      const ok = await ghIshga(env, { brend: kod === "tb" ? "texnobozor" : "arja", akkaunt: akk[0], file_id: v.video.file_id,
+        izoh: v.caption || "", xabar_id: String(cb.message.message_id) }, "ig_joyla.yml");
+      const matn = ok ? `⏳ ${akk[0]} ga reels joylanmoqda… (2–5 daqiqa)` : "⚠️ GitHub ishga tushmadi";
+      await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: matn });
+      await tg(token, "editMessageText", { chat_id: chat, message_id: cb.message.message_id, text: matn });
+      return new Response("ok");
+    }
+    if (amal === "igno") {
+      await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: "Bekor qilindi" });
+      await tg(token, "editMessageText", { chat_id: chat, message_id: cb.message.message_id, text: "❌ Instagram'ga joylanmadi" });
+      return new Response("ok");
+    }
     let matn = "❌ Bekor qilindi";
     if (amal === "ok") {
       const boshi = Number(birinchi) || cb.message.reply_to_message?.message_id;
@@ -104,11 +120,25 @@ async function webhook(req, env, kod) {
     return new Response("ok");
   }
   const m = u.message;
+  if (m?.chat?.type === "private" && m.chat.id === admin && m.video) {
+    const mb = m.video.file_size ? (m.video.file_size / 1048576).toFixed(1) : "?";
+    if (m.video.file_size > 20 * 1048576) {
+      await tg(token, "sendMessage", { chat_id: admin, reply_to_message_id: m.message_id,
+        text: `⚠️ Video ${mb} MB. Bot 20 MB gacha qabul qiladi: videoni siqib (oddiy video qilib, "fayl" emas) qayta yuboring.` });
+      return new Response("ok");
+    }
+    const tugmalar = b.akkauntlar.map(([a], i) => [{ text: "📸 " + a, callback_data: `ig:${i}` }]);
+    tugmalar.push([{ text: "❌ Bekor", callback_data: "igno" }]);
+    await tg(token, "sendMessage", { chat_id: admin, reply_to_message_id: m.message_id,
+      text: `🎬 Reels (${mb} MB). Izoh: ${m.caption ? "bor" : "yo'q"}.\nQaysi Instagram akkauntga joylaymiz?`,
+      reply_markup: { inline_keyboard: tugmalar } });
+    return new Response("ok");
+  }
   if (m?.chat?.type === "private" && m.chat.id === admin) {
     const url = new URL(req.url);
     await tg(token, "sendMessage", {
       chat_id: admin,
-      text: `${b.nom}: kontent boshqaruvi.\n\n📲 «Kontent» tugmasi orqali Instagram reels, post va storislarni ko'rib, keraklisini ${b.kanal} kanaliga chiqarasiz.\nAvto postlar ham shu yerga tasdiqlash uchun keladi.`,
+      text: `${b.nom}: kontent boshqaruvi.\n\n📲 «Kontent» tugmasi orqali Instagram reels, post va storislarni ko'rib, keraklisini ${b.kanal} kanaliga chiqarasiz.\nAvto postlar ham shu yerga tasdiqlash uchun keladi.\n🎬 Instagram'ga reels joylash: shu yerga video tashlang, ostiga izoh yozing.`,
       reply_markup: { inline_keyboard: [[{ text: "📲 Kontent tanlash", web_app: { url: `${url.origin}/app?b=${kod}` } }]] },
     });
   }
@@ -133,9 +163,26 @@ async function api(req, env, url) {
   return json({ xato: "topilmadi" }, 404);
 }
 
+// Instagram videoni shu manzildan oladi (Telegram fayl manzilida bot token bor, uni tashqariga bermaymiz)
+export async function videoImzo(token, filePath) { return (await sha("video:" + token + ":" + filePath)).slice(0, 40); }
+async function video(req, env, url) {
+  const kod = url.searchParams.get("b"), fp = url.searchParams.get("f") || "";
+  const b = BRENDLAR[kod];
+  if (!b || !/^videos\/[\w.\-]+$/.test(fp)) return new Response("no", { status: 400 });
+  const token = env[b.bot];
+  if (url.searchParams.get("s") !== (await videoImzo(token, fp))) return new Response("no", { status: 403 });
+  const h = {};
+  if (req.headers.get("range")) h.range = req.headers.get("range");
+  const r = await fetch(`https://api.telegram.org/file/bot${token}/${fp}`, { headers: h });
+  const out = new Headers({ "content-type": "video/mp4", "accept-ranges": "bytes" });
+  for (const k of ["content-length", "content-range"]) if (r.headers.get(k)) out.set(k, r.headers.get(k));
+  return new Response(r.body, { status: r.status, headers: out });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/v") return video(req, env, url);
     if (url.pathname === "/tg/arja") return webhook(req, env, "arja");
     if (url.pathname === "/tg/tb") return webhook(req, env, "tb");
     if (url.pathname.startsWith("/api/")) return api(req, env, url);

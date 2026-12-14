@@ -1,0 +1,35 @@
+name: Botdan Instagram reels joylash
+on:
+  workflow_dispatch:
+    inputs:
+      brend: {required: true}
+      akkaunt: {required: true}
+      file_id: {required: true}
+      izoh: {default: ""}
+      xabar_id: {default: ""}
+permissions: {contents: read}
+jobs:
+  yubor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests
+      - run: python avto/ig_joyla.py
+        env:
+          BREND: ${{ inputs.brend }}
+          AKKAUNT: ${{ inputs.akkaunt }}
+          FILE_ID: ${{ inputs.file_id }}
+          IZOH: ${{ inputs.izoh }}
+          XABAR_ID: ${{ inputs.xabar_id }}
+          TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
+          TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+          IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}
+          IG_TOKEN_ARJA_XIVA: ${{ secrets.IG_TOKEN_ARJA_XIVA }}
+          IG_TOKEN_ARJA_HAZORASP: ${{ secrets.IG_TOKEN_ARJA_HAZORASP }}
+          IG_TOKEN_TB_MOBILE: ${{ secrets.IG_TOKEN_TB_MOBILE }}
+          IG_TOKEN_TB_UZ: ${{ secrets.IG_TOKEN_TB_UZ }}
+          IG_TOKEN_TB_QOSHKOPIR: ${{ secrets.IG_TOKEN_TB_QOSHKOPIR }}
+          IG_TOKEN_TB_MEBEL: ${{ secrets.IG_TOKEN_TB_MEBEL }}
