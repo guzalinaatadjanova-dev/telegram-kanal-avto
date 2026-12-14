@@ -103,9 +103,10 @@ def cta(brend, tur=None):
     """Har postga qo'shiladigan CTA: qo'ng'iroq yoki do'konga kelish (navbatma-navbat)."""
     if tur is None:
         tur = "qongiroq" if int(time.time() // 86400) % 2 == 0 else "dokon"
+    qosh = f"\n\n{brend['qoshimcha']}" if brend.get("qoshimcha") else ""
     if tur == "qongiroq":
-        return f"📞 Batafsil ma'lumot va buyurtma uchun qo'ng'iroq qiling: {brend['telefon']}\n\n{brend['qoshimcha']}"
-    return f"📍 Do'konimizga keling, mutaxassislarimiz tanlashga yordam beradi.\n{brend['manzil']}\n📞 {brend['telefon']}\n\n{brend['qoshimcha']}"
+        return f"📞 Batafsil ma'lumot va buyurtma uchun qo'ng'iroq qiling: {brend['telefon']}" + qosh
+    return f"📍 Do'konimizga keling, mutaxassislarimiz tanlashga yordam beradi.\n{brend['manzil']}\n📞 {brend['telefon']}" + qosh
 
 
 TELEFON_RE = re.compile(r"(\+?998[\s\-]?)?\(?\d{2}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}")
