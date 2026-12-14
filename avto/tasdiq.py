@@ -29,6 +29,9 @@ def bir_aylana(long=False):
             continue
         kanal = brend["kanal"]
         wh = _tg(bot, "getWebhookInfo") or {}
+        if wh.get("url"):
+            log(f"{kanal}: tugmalarni Cloudflare webhook bajaradi, bu yerda o'qilmaydi")
+            continue
         log(f"{kanal}: webhook={'BOR ' + wh.get('url','')[:30] if wh.get('url') else 'yoq'}, kutayotgan={wh.get('pending_update_count')}, oxirgi_xato={wh.get('last_error_message')}")
         if kanal not in holat["admin"]:
             me = _tg(bot, "getMe") or {}
@@ -55,7 +58,7 @@ def bir_aylana(long=False):
             if chat != holat["admin"].get(kanal):
                 _tg(bot, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Ruxsat yo'q"})
                 continue
-            amal, kalit = cb["data"].split(":", 1)
+            amal, kalit = cb["data"].split(":")[:2]
             k = holat["kutmoqda"].pop(f"{kanal}|{kalit}", None)
             if not k:
                 _tg(bot, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Bu post allaqachon ko'rib chiqilgan yoki eskirgan"})

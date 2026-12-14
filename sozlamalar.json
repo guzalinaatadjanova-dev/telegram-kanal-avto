@@ -153,6 +153,7 @@
   "_izoh": "yoqilgan=true bo'lsa, har post avval admin'ga (Jasur) bot orqali keladi; '✅ Kanalga' bosilgandan keyin kanalga chiqadi. Admin botga '/start KOD' yozib ro'yxatdan o'tadi.",
   "yoqilgan": true,
   "kod": "tasdiq-ed32e6",
-  "kutish_soat": 48
+  "kutish_soat": 48,
+  "admin_id": 1743789419
  }
 }

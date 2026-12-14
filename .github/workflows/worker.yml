@@ -1,0 +1,50 @@
+name: Cloudflare Worker (bot tugmalari va Mini App)
+on:
+  push:
+    branches: [main]
+    paths: ["worker/**", ".github/workflows/worker.yml"]
+  workflow_run:
+    workflows: ["Instagram tokenlarni yangilash (haftalik)"]
+    types: [completed]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
+      TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}
+      IG_TOKEN_ARJA_XIVA: ${{ secrets.IG_TOKEN_ARJA_XIVA }}
+      IG_TOKEN_ARJA_HAZORASP: ${{ secrets.IG_TOKEN_ARJA_HAZORASP }}
+      IG_TOKEN_TB_MOBILE: ${{ secrets.IG_TOKEN_TB_MOBILE }}
+      IG_TOKEN_TB_UZ: ${{ secrets.IG_TOKEN_TB_UZ }}
+      IG_TOKEN_TB_QOSHKOPIR: ${{ secrets.IG_TOKEN_TB_QOSHKOPIR }}
+      IG_TOKEN_TB_MEBEL: ${{ secrets.IG_TOKEN_TB_MEBEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Tekshiruv
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::error::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secret yo'q"; exit 1; fi
+      - name: Deploy
+        working-directory: worker
+        run: |
+          npx -y wrangler@4 deploy 2>&1 | tee deploy.log
+          grep -oE 'https://kanal-avto\.[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 > url.txt
+          echo "URL: $(cat url.txt)"
+      - name: Secrets
+        working-directory: worker
+        run: |
+          python3 -c "
+          import json,os
+          k=['TG_BOT_ARJA','TG_BOT_TB','GH_PAT','IG_TOKEN_ARJA_MOBILE','IG_TOKEN_ARJA_XIVA','IG_TOKEN_ARJA_HAZORASP','IG_TOKEN_TB_MOBILE','IG_TOKEN_TB_UZ','IG_TOKEN_TB_QOSHKOPIR','IG_TOKEN_TB_MEBEL']
+          json.dump({x:os.environ[x] for x in k if os.environ.get(x)},open('/tmp/s.json','w'))"
+          npx -y wrangler@4 secret bulk /tmp/s.json && rm /tmp/s.json
+      - name: Webhook va menyu
+        run: python3 worker/sozla.py "$(cat worker/url.txt)"

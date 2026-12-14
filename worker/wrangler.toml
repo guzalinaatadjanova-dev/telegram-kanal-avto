@@ -1,0 +1,8 @@
+name = "kanal-avto"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+ADMIN_ID = "1743789419"
+GH_REPO = "guzalinaatadjanova-dev/telegram-kanal-avto"

@@ -1,0 +1,35 @@
+name: Mini App'dan tanlangan kontent
+on:
+  workflow_dispatch:
+    inputs:
+      brend: {required: true}
+      akkaunt: {required: true}
+      media_id: {required: true}
+      tur: {required: true}
+      tasdiqsiz: {default: "1"}
+permissions: {contents: read}
+jobs:
+  yubor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests numpy opencv-python-headless
+      - run: python avto/qolda.py
+        env:
+          BREND: ${{ inputs.brend }}
+          AKKAUNT: ${{ inputs.akkaunt }}
+          MEDIA_ID: ${{ inputs.media_id }}
+          TUR: ${{ inputs.tur }}
+          TASDIQSIZ: ${{ inputs.tasdiqsiz }}
+          TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
+          TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+          IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}
+          IG_TOKEN_ARJA_XIVA: ${{ secrets.IG_TOKEN_ARJA_XIVA }}
+          IG_TOKEN_ARJA_HAZORASP: ${{ secrets.IG_TOKEN_ARJA_HAZORASP }}
+          IG_TOKEN_TB_MOBILE: ${{ secrets.IG_TOKEN_TB_MOBILE }}
+          IG_TOKEN_TB_UZ: ${{ secrets.IG_TOKEN_TB_UZ }}
+          IG_TOKEN_TB_QOSHKOPIR: ${{ secrets.IG_TOKEN_TB_QOSHKOPIR }}
+          IG_TOKEN_TB_MEBEL: ${{ secrets.IG_TOKEN_TB_MEBEL }}

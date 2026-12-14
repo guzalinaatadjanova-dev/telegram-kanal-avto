@@ -44,7 +44,8 @@ def log(*a):
 def tg(bot_token, metod, data=None, files=None, urinish=3):
     """Telegram so'rovi. Tasdiq rejimida kanalga yuborish o'rniga admin'ga ko'rib chiqishga yuboradi."""
     kanal = str((data or {}).get("chat_id", ""))
-    if metod.startswith("send") and kanal.startswith("@") and not (data or {}).get("_togri"):
+    if metod.startswith("send") and kanal.startswith("@") and not (data or {}).get("_togri") \
+            and os.environ.get("TASDIQSIZ") != "1":
         t = sozlamalar().get("tasdiq", {})
         if t.get("yoqilgan"):
             return tasdiqqa_yubor(bot_token, kanal, metod, data, files, t)
@@ -54,7 +55,7 @@ def tg(bot_token, metod, data=None, files=None, urinish=3):
 
 def tasdiqqa_yubor(bot_token, kanal, metod, data, files, t):
     holat = holat_oqi("tasdiq", {"admin": {}, "kutmoqda": {}, "offset": {}})
-    admin = holat["admin"].get(kanal)
+    admin = holat["admin"].get(kanal) or t.get("admin_id")
     if not admin:
         log(f"{kanal}: admin hali botga '/start {t['kod']}' yozmagan — post kutib turadi")
         return None
@@ -63,8 +64,8 @@ def tasdiqqa_yubor(bot_token, kanal, metod, data, files, t):
         return None
     ids = [m["message_id"] for m in natija] if isinstance(natija, list) else [natija["message_id"]]
     kalit = f"{ids[0]}"
-    tugma = {"inline_keyboard": [[{"text": "✅ Kanalga chiqarish", "callback_data": f"ok:{kalit}"},
-                                  {"text": "❌ Bekor", "callback_data": f"no:{kalit}"}]]}
+    tugma = {"inline_keyboard": [[{"text": "✅ Kanalga chiqarish", "callback_data": f"ok:{kalit}:{len(ids)}"},
+                                  {"text": "❌ Bekor", "callback_data": f"no:{kalit}:{len(ids)}"}]]}
     _tg(bot_token, "sendMessage", {"chat_id": admin, "text": f"⬆️ {kanal} kanaliga chiqaraymi?",
                                    "reply_to_message_id": ids[0], "reply_markup": json.dumps(tugma)})
     holat["kutmoqda"][f"{kanal}|{kalit}"] = {"ids": ids, "vaqt": int(time.time())}
