@@ -31,10 +31,12 @@ jobs:
         with: {node-version: "22"}
       - name: Tekshiruv
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::error::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secret yo'q"; exit 1; fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::CLOUDFLARE_API_TOKEN secret yo'q"; exit 1; fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then unset CLOUDFLARE_ACCOUNT_ID; echo "Account ID token'dan aniqlanadi"; fi
       - name: Deploy
         working-directory: worker
         run: |
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && unset CLOUDFLARE_ACCOUNT_ID
           npx -y wrangler@4 deploy 2>&1 | tee deploy.log
           grep -oE 'https://kanal-avto\.[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 > url.txt
           echo "URL: $(cat url.txt)"
@@ -45,6 +47,7 @@ jobs:
           import json,os
           k=['TG_BOT_ARJA','TG_BOT_TB','GH_PAT','IG_TOKEN_ARJA_MOBILE','IG_TOKEN_ARJA_XIVA','IG_TOKEN_ARJA_HAZORASP','IG_TOKEN_TB_MOBILE','IG_TOKEN_TB_UZ','IG_TOKEN_TB_QOSHKOPIR','IG_TOKEN_TB_MEBEL']
           json.dump({x:os.environ[x] for x in k if os.environ.get(x)},open('/tmp/s.json','w'))"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && unset CLOUDFLARE_ACCOUNT_ID
           npx -y wrangler@4 secret bulk /tmp/s.json && rm /tmp/s.json
       - name: Webhook va menyu
         run: python3 worker/sozla.py "$(cat worker/url.txt)"
