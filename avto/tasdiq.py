@@ -19,6 +19,8 @@ def main():
         if not bot:
             continue
         kanal = brend["kanal"]
+        wh = _tg(bot, "getWebhookInfo") or {}
+        log(f"{kanal}: webhook={'BOR ' + wh.get('url','')[:30] if wh.get('url') else 'yoq'}, kutayotgan={wh.get('pending_update_count')}, oxirgi_xato={wh.get('last_error_message')}")
         if kanal not in holat["admin"]:
             me = _tg(bot, "getMe") or {}
             log(f"{kanal}: tasdiqlovchi hali yo'q. Botga yozing: @{me.get('username')} → /start {t.get('kod')}")
