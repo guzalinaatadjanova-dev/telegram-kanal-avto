@@ -58,6 +58,25 @@ def dumaloq_video(manba, papka, rasm=False):
     return chiqish
 
 
+def video_olchami(fayl):
+    """width/height/duration: Telegram videoni to'g'ri nisbatda ko'rsatishi uchun (aks holda kvadrat chiqadi)."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height:stream_side_data=rotation:format=duration", "-of", "json", str(fayl)],
+                             capture_output=True, check=True, text=True).stdout
+        import json
+        j = json.loads(out)
+        st = j["streams"][0]
+        w, h = int(st["width"]), int(st["height"])
+        rot = next((abs(int(d.get("rotation", 0))) for d in st.get("side_data_list", []) if "rotation" in d), 0)
+        if rot in (90, 270):
+            w, h = h, w
+        return {"width": str(w), "height": str(h), "duration": str(int(float(j["format"]["duration"])))}
+    except Exception as e:  # noqa: BLE001
+        log(f"ffprobe xato: {e}")
+        return {}
+
+
 def kalit(m):
     """Bir xil kontent bir nechta akkauntda (filiallar) chiqsa, kanalga bir marta tushsin."""
     asos = (m.get("caption") or "")[:120].strip().lower()
@@ -74,8 +93,20 @@ def yubor_post(bot, kanal, brend, m, papka):
     t = m.get("media_type")
     if t == "VIDEO":
         f = yuklab_ol(m["media_url"], papka, "v.mp4")
-        with open(f, "rb") as fh:
-            return tg(bot, "sendVideo", {"chat_id": kanal, "caption": caption, "supports_streaming": "true"}, {"video": fh}) is not None
+        data = {"chat_id": kanal, "caption": caption, "supports_streaming": "true", **video_olchami(f)}
+        fayllar = {"video": open(f, "rb")}
+        try:  # muqova: Telegram videoni kvadrat emas, asl 9:16 ko'rinishida ko'rsatishi uchun
+            muqova = Path(papka) / "muqova.jpg"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "0.5", "-i", str(f), "-frames:v", "1",
+                            "-vf", "scale=-2:320", "-q:v", "4", str(muqova)], check=True)
+            fayllar["thumbnail"] = open(muqova, "rb")
+        except Exception as e:  # noqa: BLE001
+            log(f"muqova chiqmadi: {e}")
+        try:
+            return tg(bot, "sendVideo", data, fayllar) is not None
+        finally:
+            for fh in fayllar.values():
+                fh.close()
     if t == "IMAGE":
         return tg(bot, "sendPhoto", {"chat_id": kanal, "photo": m["media_url"], "caption": caption}) is not None
     if t == "CAROUSEL_ALBUM":
