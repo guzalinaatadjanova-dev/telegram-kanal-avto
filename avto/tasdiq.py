@@ -29,7 +29,8 @@ def main():
             msg = u.get("message") or {}
             if msg.get("chat", {}).get("type") == "private":
                 log(f"{kanal}: shaxsiy xabar: {(msg.get('text') or '')[:40]!r}")
-            if msg.get("chat", {}).get("type") == "private" and t.get("kod") in (msg.get("text") or ""):
+            if msg.get("chat", {}).get("type") == "private" and t.get("kod") in (msg.get("text") or "") \
+                    and holat["admin"].get(kanal) in (None, msg["chat"]["id"]):  # admin bir marta belgilanadi
                 holat["admin"][kanal] = msg["chat"]["id"]
                 _tg(bot, "sendMessage", {"chat_id": msg["chat"]["id"],
                                          "text": f"✅ Siz {kanal} uchun tasdiqlovchisiz. Har bir post avval shu yerga keladi."})
