@@ -11,6 +11,15 @@ from umumiy import _tg, holat_oqi, holat_yoz, log, secret, sozlamalar
 
 
 def main():
+    import os
+    tugash = time.time() + 60 * float(os.environ.get("TINGLASH_DAQIQA") or 0)
+    while True:
+        bir_aylana(long=tugash > time.time())
+        if time.time() >= tugash:
+            break
+
+
+def bir_aylana(long=False):
     s = sozlamalar()
     t = s.get("tasdiq", {})
     holat = holat_oqi("tasdiq", {"admin": {}, "kutmoqda": {}, "offset": {}})
@@ -24,9 +33,10 @@ def main():
         if kanal not in holat["admin"]:
             me = _tg(bot, "getMe") or {}
             log(f"{kanal}: tasdiqlovchi hali yo'q. Botga yozing: @{me.get('username')} → /start {t.get('kod')}")
-        yangilar = _tg(bot, "getUpdates", {"offset": holat["offset"].get(kod, 0), "timeout": 0,
+        yangilar = _tg(bot, "getUpdates", {"offset": holat["offset"].get(kod, 0), "timeout": 25 if long else 0,
                                            "allowed_updates": json.dumps(["message", "callback_query"])}) or []
         for u in yangilar:
+            log(f"{kanal}: update {u['update_id']}: {[k for k in u if k != 'update_id']}")
             holat["offset"][kod] = u["update_id"] + 1
             msg = u.get("message") or {}
             if msg.get("chat", {}).get("type") == "private":
