@@ -92,14 +92,15 @@ def tanla_texnika(tovarlar, kun, kutilgan):
             raise RuntimeError(f"Baza boshqa kompaniya tovarini qaytardi: {t.get('kompaniya')} (kalit texnikaga ruxsat bermayapti)")
         if not t.get("mavjud") or (t.get("filialda") or 0) <= 0 or not t.get("narx") or t.get("mega") or t.get("faqatNaqd"):
             continue
-        if not any(k in (t.get("kategoriya") or "").lower() for k in kats):
+        if not any((t.get("kategoriya") or "").lower().startswith(k) for k in kats):
             continue
         b = (t.get("brend") or "").lower()
         if b in brendlar:
             continue
         brendlar.add(b)
         oy12 = (t.get("bolibTolash") or {}).get("oy12")
-        nom = re.sub(r"^(" + "|".join(re.escape(k) for k in kun["kategoriyalar"]) + r")\w*\s+", "", t["nom"], flags=re.I)
+        nom = re.sub(r"^(" + "|".join(re.escape(k) for k in kun["kategoriyalar"] + [t.get("kategoriya") or "-"]) + r")\w*\s+",
+                     "", t["nom"], flags=re.I)
         tanlov.append({"model": nom, "narx": t["narx"], "brend": t.get("brend"), "oy12": oy12,
                        "izoh": f"12 oyga {som(oy12)}dan" if oy12 else ""})
     return tanlov
