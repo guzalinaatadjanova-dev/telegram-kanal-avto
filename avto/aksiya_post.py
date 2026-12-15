@@ -72,10 +72,31 @@ def mega_tanla(mega, tovarlar, kun_kats, oldingi, soni):
 BAZA_ASOS = "https://texnobozor-hr.tailcb8686.ts.net/smm"
 
 
+_SAYT_RASM = None
+
+
+def sayt_rasmlari():
+    """Zaxira: SMM markazi sayti ro'yxatidagi rasm yo'llari (ochiq bo'lsa). id -> rasm."""
+    global _SAYT_RASM
+    if _SAYT_RASM is None:
+        _SAYT_RASM = {}
+        try:
+            r = requests.get(BAZA_ASOS + "/api/royxat", timeout=60)
+            if r.ok:
+                for t in r.json().get("tovarlar", []):
+                    u = t.get("rasm") or ((t.get("rasmlar") or [{}])[0] or {}).get("url")
+                    if t.get("id") and u:
+                        _SAYT_RASM[t["id"]] = u
+            log(f"Sayt rasmlari: {r.status_code}, {len(_SAYT_RASM)} ta")
+        except Exception as e:
+            log(f"Sayt rasmlari olinmadi: {type(e).__name__}")
+    return _SAYT_RASM
+
+
 def rasm_url(t, mega, tid, cfg):
     """Tovarning haqiqiy rasmi (bazada bo'lsa): rasm / rasmlar[0].url, nisbiy yo'l SMM markazi asosiga ulanadi."""
     mi = next((x for x in mega.get("tovarlar") or [] if x.get("id") == tid), {})
-    r = t.get("rasm") or mi.get("rasm") or ((t.get("rasmlar") or [{}])[0] or {}).get("url")
+    r = t.get("rasm") or mi.get("rasm") or ((t.get("rasmlar") or [{}])[0] or {}).get("url") or sayt_rasmlari().get(tid)
     if not r:
         return None
     return r if r.startswith("http") else BAZA_ASOS + ("" if r.startswith("/") else "/") + r
