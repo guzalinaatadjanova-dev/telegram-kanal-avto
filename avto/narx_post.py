@@ -83,6 +83,28 @@ def tanla(tovarlar, kun):
     return royxat
 
 
+def tanla_texnika(tovarlar, kun, kutilgan):
+    """Texnika: kategoriya bo'yicha, har brenddan bittadan, arzonidan qimmatiga. Naqd narx + 12 oylik to'lov."""
+    kats = [k.lower() for k in kun["kategoriyalar"]]
+    tanlov, brendlar = [], set()
+    for t in sorted(tovarlar, key=lambda x: x.get("narx") or 0):
+        if t.get("kompaniya") != kutilgan:
+            raise RuntimeError(f"Baza boshqa kompaniya tovarini qaytardi: {t.get('kompaniya')} (kalit texnikaga ruxsat bermayapti)")
+        if not t.get("mavjud") or (t.get("filialda") or 0) <= 0 or not t.get("narx") or t.get("mega") or t.get("faqatNaqd"):
+            continue
+        if not any(k in (t.get("kategoriya") or "").lower() for k in kats):
+            continue
+        b = (t.get("brend") or "").lower()
+        if b in brendlar:
+            continue
+        brendlar.add(b)
+        oy12 = (t.get("bolibTolash") or {}).get("oy12")
+        nom = re.sub(r"^(" + "|".join(re.escape(k) for k in kun["kategoriyalar"]) + r")\w*\s+", "", t["nom"], flags=re.I)
+        tanlov.append({"model": nom, "narx": t["narx"], "brend": t.get("brend"), "oy12": oy12,
+                       "izoh": f"12 oyga {som(oy12)}dan" if oy12 else ""})
+    return tanlov
+
+
 def data_uri(yol):
     p = ILDIZ / yol
     tur = "image/png" if p.suffix == ".png" else "image/jpeg"
@@ -102,7 +124,8 @@ def html_kartochka(kod, brend, sarlavha, modellar, sana):
         narx_rang = r["urgu"]
     qatorlar = "".join(
         f'<div class="q"><span class="m">{h.escape(m["model"])}</span>'
-        f'<span class="n">{som(m["narx"])}<small> dan</small></span></div>' for m in modellar)
+        f'<span class="n">{som(m["narx"])}' + (f'<small class="b">{m["izoh"]}</small>' if m.get("izoh") else '<small> dan</small>')
+        + '</span></div>' for m in modellar)
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -114,6 +137,7 @@ h1{{font-size:68px;line-height:1.08;font-weight:800;margin:64px 0 14px}}
 .m{{font-size:34px;font-weight:600}}
 .n{{font-size:36px;font-weight:800;white-space:nowrap;color:{narx_rang}}}
 .n small{{font-size:24px;font-weight:400}}
+.n .b{{display:block;text-align:right;font-size:26px;color:#fff;opacity:.85;margin-top:6px}}
 .pas{{margin-top:auto;font-size:36px;font-weight:800;background:rgba(10,10,10,.6);padding:26px 30px;border-radius:22px}}
 </style></head><body>
 {logo}
@@ -133,8 +157,50 @@ def rasm_yarat(html, chiqish):
         b.close()
 
 
+def main_texnika(sinov):
+    s = sozlamalar()
+    cfg = s["texnika_post"]
+    brend = s["brendlar"]["texnobozor"]  # faqat Texnobozor kanali
+    bugun = datetime.now(TOSHKENT)
+    kun = cfg["hafta_kunlari"][str(bugun.weekday())]
+    holat = holat_oqi("narx", {})
+    if holat.get("oxirgi_texnika") == bugun.strftime("%Y-%m-%d") and not sinov:
+        log("Bugun texnika posti allaqachon chiqqan")
+        return
+    tovarlar = katalog(cfg, secret("NARX_KALIT"))
+    import collections
+    log("Texnika kategoriyalari:", dict(collections.Counter(t.get("kategoriya") for t in tovarlar).most_common(40)))
+    modellar = tanla_texnika(tovarlar, kun, cfg["kutilgan_kompaniya"])[: cfg["modellar_soni"]]
+    if len(modellar) < 3:
+        log(f"Bugungi texnika ro'yxati uchun tovar yetarli emas ({len(modellar)})")
+        return
+    sana = bugun.strftime("%d.%m.%Y")
+    matn = (f"<b>{h.escape(kun['sarlavha'])}</b> ({sana})\n\n"
+            + "\n".join(f"▪️ {h.escape(m['model'])} — {som(m['narx'])}" + (f"\n     12 oyga {som(m['oy12'])}dan" if m["oy12"] else "")
+                        for m in modellar)
+            + "\n\nNarxlar kun davomida o'zgarishi mumkin. 6 va 12 oyga muddatli to'lov mavjud.\n\n" + h.escape(cta(brend), quote=False))
+    if not brend_tekshir(matn, brend):
+        log("texnika: matnda boshqa brend izi bor, yuborilmadi")
+        return
+    papka = ILDIZ / "chiqish"
+    papka.mkdir(exist_ok=True)
+    rasm = papka / "texnika.png"
+    rasm_yarat(html_kartochka("texnobozor", brend, kun["sarlavha"], modellar, sana), rasm)
+    if sinov:
+        print(f"--- texnika: {rasm}\n{matn}\n")
+        return
+    with open(rasm, "rb") as f:
+        ok = tg(secret(brend["bot_secret"]), "sendPhoto", {"chat_id": brend["kanal"], "caption": matn[:1024], "parse_mode": "HTML"}, {"photo": f})
+    log(f"texnika posti {'yuborildi' if ok else 'YUBORILMADI'}")
+    if ok:
+        holat["oxirgi_texnika"] = bugun.strftime("%Y-%m-%d")
+        holat_yoz("narx", holat)
+
+
 def main():
     sinov = "--sinov" in sys.argv
+    if "--texnika" in sys.argv:
+        return main_texnika(sinov)
     s = sozlamalar()
     cfg = s["narx_post"]
     bugun = datetime.now(TOSHKENT)

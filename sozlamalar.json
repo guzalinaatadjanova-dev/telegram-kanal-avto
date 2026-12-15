@@ -156,5 +156,59 @@
   "kutish_soat": 48,
   "admin_id": 1743789419
  },
- "worker_url": "https://kanal-avto.guzalinaatadjanova.workers.dev"
+ "worker_url": "https://kanal-avto.guzalinaatadjanova.workers.dev",
+ "texnika_post": {
+  "_izoh": "Texnobozor maishiy texnika narxlari (kompaniya=texnika), faqat @texnobozor_mobile kanaliga. Naqd narx + 12 oylik to'lov bazadan.",
+  "baza_url": "https://texnobozor-hr.tailcb8686.ts.net/smm/bot/v1/katalog",
+  "kompaniya": "texnika",
+  "kutilgan_kompaniya": "Texnobozor",
+  "modellar_soni": 5,
+  "hafta_kunlari": {
+   "0": {
+    "sarlavha": "Konditsionerlar",
+    "kategoriyalar": [
+     "Konditsioner"
+    ]
+   },
+   "1": {
+    "sarlavha": "Gaz plitalar",
+    "kategoriyalar": [
+     "Gaz plita"
+    ]
+   },
+   "2": {
+    "sarlavha": "Kir yuvish mashinalari",
+    "kategoriyalar": [
+     "Kir yuvish"
+    ]
+   },
+   "3": {
+    "sarlavha": "Muzlatgichlar",
+    "kategoriyalar": [
+     "Muzlatgich"
+    ]
+   },
+   "4": {
+    "sarlavha": "Oshxona uchun: vityajka va duxovka",
+    "kategoriyalar": [
+     "Vityajka",
+     "Duxovka"
+    ]
+   },
+   "5": {
+    "sarlavha": "Televizorlar",
+    "kategoriyalar": [
+     "Televizor"
+    ]
+   },
+   "6": {
+    "sarlavha": "Kichik texnika: aerogril, blender, suv isitgich",
+    "kategoriyalar": [
+     "Aerogril",
+     "Blender",
+     "Suv isitgich"
+    ]
+   }
+  }
+ }
 }
