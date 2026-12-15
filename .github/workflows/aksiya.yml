@@ -7,6 +7,10 @@ on:
         description: "Sinov: kanalga yubormaydi, faqat bazani tekshiradi"
         type: boolean
         default: true
+      rasmsiz:
+        description: "Namuna: rasmi yo'q Mega tovarini ham yuborish"
+        type: boolean
+        default: false
 concurrency: {group: holat, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
@@ -23,6 +27,7 @@ jobs:
           NARX_KALIT: ${{ secrets.NARX_KALIT }}
           TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
           TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+          MEGA_RASMSIZ: ${{ inputs.rasmsiz && '1' || '' }}
       - name: Holatni saqlash
         if: always()
         run: |

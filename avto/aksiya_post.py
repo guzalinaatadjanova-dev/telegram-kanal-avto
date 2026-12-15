@@ -5,6 +5,7 @@
 Foiz yoki shartlarni o'zimizdan yozmaymiz: aniq hisob operatorda / do'konda.
 """
 import html as h
+import os
 import re
 import sys
 from datetime import datetime
@@ -184,7 +185,7 @@ def main():
             modellar = []
             for m in mega_tanla(mega, tovarlar, kun.get("kategoriyalar", []), oldingi, 1000):
                 m["rasm_url"] = rasm_url(byid.get(m["id"], {}), mega, m["id"], cfg)
-                if m["rasm_url"] or not s.get("mega_post", {}).get("faqat_rasmli", True):
+                if m["rasm_url"] or os.environ.get("MEGA_RASMSIZ") == "1" or not s.get("mega_post", {}).get("faqat_rasmli", True):
                     modellar = [m]
                     break
             if not modellar:
