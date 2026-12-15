@@ -18,12 +18,22 @@ TOSHKENT = timezone(timedelta(hours=5))
 MIN_NARX = 500_000  # g'ilof, oyna kabi aksessuarlar telefon ro'yxatiga tushmasin
 
 
+def baza_get(url, kalit, params, urinish=4):
+    """Narx bazasiga so'rov; tarmoq/SSL uzilishida qayta urinadi."""
+    import time
+    for i in range(urinish):
+        try:
+            return requests.get(url, headers={"Authorization": f"Bearer {kalit}"}, params=params, timeout=60)
+        except requests.RequestException as e:
+            log(f"Narx bazasi ulanmadi ({type(e).__name__}), {i + 1}-urinish")
+            time.sleep(10 * (i + 1))
+    raise RuntimeError("Narx bazasiga ulanib bo'lmadi")
+
+
 def katalog(cfg, kalit):
     tovarlar, offset = [], 0
     while True:
-        r = requests.get(cfg["baza_url"], headers={"Authorization": f"Bearer {kalit}"},
-                         params={"kompaniya": cfg["kompaniya"], "mavjud": "true", "limit": 200, "offset": offset},
-                         timeout=60)
+        r = baza_get(cfg["baza_url"], kalit, {"kompaniya": cfg["kompaniya"], "mavjud": "true", "limit": 200, "offset": offset})
         j = r.json()
         if "tovarlar" not in j:
             raise RuntimeError(f"Narx bazasi javobi: {str(j)[:200]}")

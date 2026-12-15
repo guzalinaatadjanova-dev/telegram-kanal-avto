@@ -10,13 +10,13 @@ from datetime import datetime
 
 import requests
 
-from narx_post import TOSHKENT, html_kartochka, katalog, model_nomi, rasm_yarat
+from narx_post import TOSHKENT, baza_get, html_kartochka, katalog, model_nomi, rasm_yarat
 from umumiy import ILDIZ, brend_tekshir, cta, holat_oqi, holat_yoz, log, secret, som, sozlamalar, tg
 
 
 def aksiyalar(cfg, kalit):
     url = cfg["baza_url"].rsplit("/", 1)[0] + "/aksiyalar"
-    j = requests.get(url, headers={"Authorization": f"Bearer {kalit}"}, params={"kompaniya": cfg["kompaniya"]}, timeout=60).json()
+    j = baza_get(url, kalit, {"kompaniya": cfg["kompaniya"]}).json()
     if "xato" in j:
         raise RuntimeError(f"Aksiyalar: {j['xato']}")
     return j
