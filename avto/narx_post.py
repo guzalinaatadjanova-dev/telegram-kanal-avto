@@ -112,7 +112,7 @@ def data_uri(yol):
     return f"data:{tur};base64," + base64.b64encode(p.read_bytes()).decode()
 
 
-def html_kartochka(kod, brend, sarlavha, modellar, sana):
+def html_kartochka(kod, brend, sarlavha, modellar, sana, pastki="muddatli to'lov mavjud"):
     r = brend["rang"]
     if kod == "arja":  # rasmiy brendbuk: Arja Horizon gradienti, oq logo
         fon = "linear-gradient(165deg,#0A0A0A 0%,#0F1F33 35%,#4A86C5 65%,#C5E3FE 100%)"
@@ -123,10 +123,14 @@ def html_kartochka(kod, brend, sarlavha, modellar, sana):
         logo = (f'<div style="display:flex;align-items:center;gap:20px"><img src="{data_uri(brend["logo"])}" '
                 f'style="height:88px;border-radius:20px"><b style="font-size:42px;letter-spacing:3px">TEXNOBOZOR</b></div>')
         narx_rang = r["urgu"]
-    qatorlar = "".join(
-        f'<div class="q"><span class="m">{h.escape(m["model"])}</span>'
-        f'<span class="n">{som(m["narx"])}' + (f'<small class="b">{m["izoh"]}</small>' if m.get("izoh") else '<small> dan</small>')
-        + '</span></div>' for m in modellar)
+    def qator(m):
+        if m.get("eski"):  # Mega: eski narx chizilgan + chegirma foizi (bazadan)
+            return (f'<div class="q"><span class="m">{h.escape(m["model"])}</span><span class="n">'
+                    f'<small class="e"><s>{som(m["eski"])}</s> <b class="f">-{m["foiz"]}%</b></small>{som(m["narx"])}</span></div>')
+        return (f'<div class="q"><span class="m">{h.escape(m["model"])}</span>'
+                f'<span class="n">{som(m["narx"])}' + (f'<small class="b">{m["izoh"]}</small>' if m.get("izoh") else '<small> dan</small>')
+                + '</span></div>')
+    qatorlar = "".join(qator(m) for m in modellar)
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -139,10 +143,12 @@ h1{{font-size:68px;line-height:1.08;font-weight:800;margin:64px 0 14px}}
 .n{{font-size:36px;font-weight:800;white-space:nowrap;color:{narx_rang}}}
 .n small{{font-size:24px;font-weight:400}}
 .n .b{{display:block;text-align:right;font-size:26px;color:#fff;opacity:.85;margin-top:6px}}
+.n .e{{display:block;text-align:right;font-size:26px;color:#fff;opacity:.85;margin-bottom:4px}}
+.n .f{{background:#E53935;color:#fff;border-radius:10px;padding:2px 10px;font-size:24px}}
 .pas{{margin-top:auto;font-size:36px;font-weight:800;background:rgba(10,10,10,.6);padding:26px 30px;border-radius:22px}}
 </style></head><body>
 {logo}
-<h1>{h.escape(sarlavha)}</h1><div class="sana">{sana} holatiga · muddatli to'lov mavjud</div>
+<h1>{h.escape(sarlavha)}</h1><div class="sana">{sana} holatiga · {h.escape(pastki)}</div>
 {qatorlar}
 <div class="pas">📞 {brend['telefon']}</div>
 </body></html>"""
