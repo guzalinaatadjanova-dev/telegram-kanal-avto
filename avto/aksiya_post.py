@@ -54,13 +54,15 @@ def mega_tanla(mega, tovarlar, kun_kats, oldingi, soni):
                                "kat": (t.get("kategoriya") or "").lower(), "foiz": 0})
     yangi = [n for n in nomzod if n["id"] not in oldingi] or nomzod
     kats = [k.lower() for k in kun_kats]
-    bugungi = sorted([n for n in yangi if any(n["kat"].startswith(k) for k in kats)], key=lambda n: -n["foiz"])
-    qolgan = sorted([n for n in yangi if n not in bugungi], key=lambda n: -n["foiz"])
+    tartib = lambda n: (bool(re.search("[А-Яа-яЁё]", n["model"])), -n["foiz"])  # lotin nomlar avval
+    bugungi = sorted([n for n in yangi if any(n["kat"].startswith(k) for k in kats)], key=tartib)
+    qolgan = sorted([n for n in yangi if n not in bugungi], key=tartib)
     tanlov, brendlar = [], set()
     for n in bugungi + qolgan:
-        if n["brend"] in brendlar:
+        sozlar = set(re.findall(r"\w+", n["model"].lower()))
+        if n["brend"] in brendlar or brendlar & sozlar:
             continue
-        brendlar.add(n["brend"])
+        brendlar.add(n["brend"] or next(iter(sozlar), ""))
         tanlov.append(n)
         if len(tanlov) == soni:
             break
