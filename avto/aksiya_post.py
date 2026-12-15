@@ -46,7 +46,7 @@ def mega_tanla(mega, tovarlar, kun_kats, oldingi, soni):
         if not t or not t.get("mavjud") or (t.get("filialda") or 0) <= 0 or not m.get("yangi") or not m.get("eski"):
             continue
         nomzod.append({"id": m["id"], "model": nom_toza(t), "narx": m["yangi"], "eski": m["eski"], "foiz": m.get("foiz") or 0,
-                       "brend": (t.get("brend") or "").lower(), "kat": (t.get("kategoriya") or "").lower()})
+                       "brend": (t.get("brend") or "").lower(), "brend_nom": t.get("brend"), "kat": (t.get("kategoriya") or "").lower()})
     if not mega.get("tovarlar"):  # eski format: katalogdagi mega belgisi
         for t in tovarlar:
             if t.get("mega") and t.get("mavjud") and (t.get("filialda") or 0) > 0 and t.get("narx"):
@@ -69,6 +69,75 @@ def mega_tanla(mega, tovarlar, kun_kats, oldingi, soni):
     return tanlov
 
 
+BAZA_ASOS = "https://texnobozor-hr.tailcb8686.ts.net/smm"
+
+
+def rasm_url(t, mega, tid, cfg):
+    """Tovarning haqiqiy rasmi (bazada bo'lsa): rasm / rasmlar[0].url, nisbiy yo'l SMM markazi asosiga ulanadi."""
+    mi = next((x for x in mega.get("tovarlar") or [] if x.get("id") == tid), {})
+    r = t.get("rasm") or mi.get("rasm") or ((t.get("rasmlar") or [{}])[0] or {}).get("url")
+    if not r:
+        return None
+    return r if r.startswith("http") else BAZA_ASOS + ("" if r.startswith("/") else "/") + r
+
+
+def rasm_data(url, kalit):
+    import base64
+    try:
+        r = requests.get(url, headers={"Authorization": f"Bearer {kalit}"}, timeout=60)
+        if r.ok and r.headers.get("content-type", "").startswith("image/"):
+            return f"data:{r.headers['content-type'].split(';')[0]};base64," + base64.b64encode(r.content).decode()
+        log(f"Rasm olinmadi: {r.status_code}")
+    except requests.RequestException as e:
+        log(f"Rasm olinmadi: {type(e).__name__}")
+    return None
+
+
+def mega_kartochka(kod, brend, m, gacha, kalit):
+    """Bitta tovar: haqiqiy rasm (bo'lsa) + nom + eski/yangi narx + foiz. Narx va foiz faqat bazadan."""
+    from narx_post import data_uri
+    rasm = rasm_data(m["rasm_url"], kalit) if m.get("rasm_url") else None
+    r = brend["rang"]
+    if kod == "arja":
+        fon = "linear-gradient(165deg,#0A0A0A 0%,#0F1F33 35%,#4A86C5 65%,#C5E3FE 100%)"
+        logo = f'<img src="{data_uri(brend["logo"])}" style="height:64px">'
+    else:
+        fon = f"linear-gradient(165deg,{r['fon']} 0%,{r['fon2']} 75%,#5a1416 100%)"
+        logo = (f'<div style="display:flex;align-items:center;gap:18px"><img src="{data_uri(brend["logo"])}" '
+                f'style="height:72px;border-radius:18px"><b style="font-size:36px;letter-spacing:3px">TEXNOBOZOR</b></div>')
+    urgu = "#E53935"
+    surat = f'<img src="{rasm}">' if rasm else f'<span>{h.escape(m.get("brend_nom") or m["model"].split(" ")[0])}</span>'
+    rasm_klass = "rasm" if rasm else "rasm yoq"
+    foiz = f'<div class="foiz">−{m["foiz"]}%</div>' if m.get("foiz") else ""
+    eski = f'<div class="eski">{som(m["eski"])}</div>' if m.get("eski") else ""
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{{margin:0;box-sizing:border-box}}
+body{{width:1080px;height:1350px;background:{fon};color:#fff;font-family:'Plus Jakarta Sans',sans-serif;padding:64px 72px;display:flex;flex-direction:column}}
+.ust{{display:flex;justify-content:space-between;align-items:center}}
+.teg{{background:{urgu};font-weight:800;font-size:34px;padding:14px 26px;border-radius:18px;letter-spacing:1px}}
+.rasm{{position:relative;margin:40px 0 28px;height:720px;border-radius:36px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}}
+.rasm img{{max-width:90%;max-height:92%;object-fit:contain}}
+.rasm.yoq{{background:rgba(255,255,255,.08)}}
+.rasm.yoq span{{font-size:120px;font-weight:800;opacity:.25}}
+.foiz{{position:absolute;top:28px;right:28px;background:{urgu};font-size:64px;font-weight:800;padding:10px 26px;border-radius:24px}}
+h1{{font-size:50px;line-height:1.15;font-weight:800}}
+.narx{{display:flex;align-items:baseline;gap:28px;margin-top:22px}}
+.eski{{font-size:40px;opacity:.7;text-decoration:line-through}}
+.yangi{{font-size:76px;font-weight:800;color:{urgu}}}
+.izoh{{font-size:30px;opacity:.85;margin-top:10px}}
+.pas{{margin-top:auto;font-size:36px;font-weight:800;background:rgba(10,10,10,.6);padding:24px 30px;border-radius:22px}}
+</style></head><body>
+<div class="ust">{logo}<div class="teg">MEGA CHEGIRMA</div></div>
+<div class="{rasm_klass}">{surat}{foiz}</div>
+<h1>{h.escape(m["model"])}</h1>
+<div class="narx">{eski}<div class="yangi">{som(m["narx"])}</div></div>
+<div class="izoh">💵 faqat naqd to'lovda{(' · ' + h.escape(gacha)) if gacha else ''}</div>
+<div class="pas">📞 {brend['telefon']}</div>
+</body></html>"""
+
+
 def main():
     sinov = "--sinov" in sys.argv
     s = sozlamalar()
@@ -82,7 +151,6 @@ def main():
         cfg = s[BREND_BAZA[kod]]
         a = aksiyalar(cfg, kalit)
         postlar = []  # (kalit, sarlavha, modellar|None, matn)
-        pastki = "faqat naqd to'lovda"
 
         mega = a.get("mega") or {}
         if mega.get("holat") == "faol":
@@ -91,21 +159,24 @@ def main():
                 raise RuntimeError(f"{kod}: baza boshqa kompaniya tovarini qaytardi")
             kun = (cfg.get("hafta_kunlari") or {}).get(str(hozir.weekday())) or {}
             oldingi = set(holat.get(f"{kod}:mega_idlar", []))
-            modellar = mega_tanla(mega, tovarlar, kun.get("kategoriyalar", []), oldingi, cfg.get("modellar_soni", 5))
-            if len(modellar) >= 3:
-                gacha = f" {sana_uz(mega['gacha'])} gacha" if mega.get("gacha") else ""
-                qatorlar = []
-                for m in modellar:
-                    if m.get("eski"):
-                        qatorlar.append(f"▪️ {h.escape(m['model'])}\n     <s>{som(m['eski'])}</s> → <b>{som(m['narx'])}</b> (-{m['foiz']}%)")
-                    else:
-                        qatorlar.append(f"▪️ {h.escape(m['model'])} — {som(m['narx'])}")
-                matn = (f"🔥 <b>MEGA CHEGIRMA</b>{gacha}\n\n" + "\n".join(qatorlar)
-                        + "\n\n💵 Mega narxlar faqat naqd to'lovda amal qiladi. Soni cheklangan.")
-                postlar.append(("mega", "MEGA CHEGIRMA", modellar, matn))
-                pastki = (f"{gacha.strip()} · " if gacha else "") + "faqat naqd to'lovda"
-            else:
-                log(f"{kod}: Mega faol, lekin mavjud tovar yetarli emas ({len(modellar)})")
+            byid = {t.get("id"): t for t in tovarlar}
+            modellar = []
+            for m in mega_tanla(mega, tovarlar, kun.get("kategoriyalar", []), oldingi, 1000):
+                m["rasm_url"] = rasm_url(byid.get(m["id"], {}), mega, m["id"], cfg)
+                if m["rasm_url"] or not s.get("mega_post", {}).get("faqat_rasmli", True):
+                    modellar = [m]
+                    break
+            if not modellar:
+                log(f"{kod}: Mega tovarlarida haqiqiy rasm yo'q (bazada rasm maydoni chiqmayapti), post chiqmadi")
+            if modellar:
+                m = modellar[0]
+                gacha = f"{sana_uz(mega['gacha'])} gacha" if mega.get("gacha") else ""
+                narx_qator = (f"❌ Oldingi narx: <s>{som(m['eski'])}</s>\n✅ Mega narx: <b>{som(m['narx'])}</b>"
+                              if m.get("eski") else f"✅ Mega narx: <b>{som(m['narx'])}</b>")
+                matn = (f"🔥 <b>MEGA CHEGIRMA{f' −{m['foiz']}%' if m.get('foiz') else ''}</b>\n\n"
+                        f"<b>{h.escape(m['model'])}</b>\n\n{narx_qator}\n"
+                        "💵 Faqat naqd to'lov uchun" + (f"\n⏳ Aksiya {gacha}" if gacha else "") + "\nSoni cheklangan.")
+                postlar.append(("mega", gacha, modellar, matn))
 
         alif = a.get("alifJuma") or {}
         if alif.get("holat") == "faol" and bugun in (alif.get("boshi"), alif.get("oxiri")):
@@ -122,7 +193,7 @@ def main():
         token = secret(brend["bot_secret"], majburiy=not sinov)
         for pk, sarlavha, modellar, matn in postlar:
             hk = f"{kod}:{pk}"
-            if holat.get(hk) == bugun and not sinov:
+            if pk != "mega" and holat.get(hk) == bugun and not sinov:
                 continue
             toliq = matn + "\n\n" + h.escape(cta(brend, "qongiroq"), quote=False)
             if not brend_tekshir(toliq, brend):
@@ -131,8 +202,7 @@ def main():
             rasm = None
             if modellar:
                 rasm = papka / f"aksiya_{kod}_{pk}.png"
-                rasm_yarat(html_kartochka(kod, brend, sarlavha, modellar, hozir.strftime("%d.%m.%Y"),
-                                          pastki=pastki), rasm)
+                rasm_yarat(mega_kartochka(kod, brend, modellar[0], sarlavha, kalit), rasm)
             if sinov:
                 print(f"--- {kod}/{pk} {rasm or ''}\n{toliq}\n")
                 continue
@@ -146,7 +216,7 @@ def main():
             if ok:
                 holat[hk] = bugun
                 if modellar:
-                    holat[f"{kod}:mega_idlar"] = ([m["id"] for m in modellar] + holat.get(f"{kod}:mega_idlar", []))[:40]
+                    holat[f"{kod}:mega_idlar"] = ([m["id"] for m in modellar] + holat.get(f"{kod}:mega_idlar", []))[:200]
             log(f"{kod}: {pk} {'yuborildi' if ok else 'YUBORILMADI'}")
     if not sinov:
         holat_yoz("aksiya", holat)

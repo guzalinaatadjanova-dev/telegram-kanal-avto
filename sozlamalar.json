@@ -210,5 +210,9 @@
     ]
    }
   }
+ },
+ "mega_post": {
+  "_izoh": "Mega: har ishga tushishda 1 ta tovar (10:00, 14:00, 18:00). faqat_rasmli=true: bazada haqiqiy rasmi bo'lmagan tovar chiqmaydi.",
+  "faqat_rasmli": true
  }
 }
