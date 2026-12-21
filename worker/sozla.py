@@ -2,11 +2,13 @@
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.request
 
 URL = sys.argv[1].rstrip("/")
-ADMIN = 1743789419
+_toml = open(os.path.join(os.path.dirname(__file__), "wrangler.toml")).read()
+ADMINLAR = [int(x) for x in re.search(r'ADMIN_IDS\s*=\s*"([^"]*)"', _toml).group(1).split(",") if x.strip()]
 
 
 def tg(token, metod, data):
@@ -22,5 +24,9 @@ for kod, sec, nom in (("arja", "TG_BOT_ARJA", "Arja"), ("tb", "TG_BOT_TB", "Texn
     sirr = hashlib.sha256(f"webhook:{token}".encode()).hexdigest()[:48]
     print(nom, "webhook:", tg(token, "setWebhook", {"url": f"{URL}/tg/{kod}", "secret_token": sirr,
                                                   "allowed_updates": ["message", "callback_query"]}).get("ok"))
-    print(nom, "menyu:", tg(token, "setChatMenuButton", {"chat_id": ADMIN, "menu_button": {
-        "type": "web_app", "text": "📲 Kontent", "web_app": {"url": f"{URL}/app?b={kod}"}}}).get("ok"))
+    for admin in ADMINLAR:
+        try:
+            print(nom, admin, "menyu:", tg(token, "setChatMenuButton", {"chat_id": admin, "menu_button": {
+                "type": "web_app", "text": "📲 Kontent", "web_app": {"url": f"{URL}/app?b={kod}"}}}).get("ok"))
+        except Exception as e:  # admin hali botga kirmagan bo'lishi mumkin
+            print(nom, admin, "menyu xato:", e)

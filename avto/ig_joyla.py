@@ -31,7 +31,7 @@ def main():
     brend = s["brendlar"][kod]
     akk = next(a for a in brend["akkauntlar"] if a["nom"] == os.environ["AKKAUNT"])  # boshqa brend bo'lsa to'xtaydi
     bot = secret(brend["bot_secret"])
-    admin = s["tasdiq"]["admin_id"]
+    admin = os.environ.get("CHAT_ID") or s["tasdiq"]["admin_id"]
     xabar = os.environ.get("XABAR_ID")
 
     def holat(matn):

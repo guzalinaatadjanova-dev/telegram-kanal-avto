@@ -35,7 +35,7 @@ async function tg(token, metod, body) {
 }
 
 // Telegram Mini App initData tekshiruvi
-export async function initDataTekshir(initData, botToken, adminId, maxSoniya = 86400) {
+export async function initDataTekshir(initData, botToken, adminlar, maxSoniya = 86400) {
   const p = new URLSearchParams(initData || "");
   const hash = p.get("hash");
   if (!hash) return null;
@@ -45,7 +45,7 @@ export async function initDataTekshir(initData, botToken, adminId, maxSoniya = 8
   if (hex(await hmac(kalit, qator)) !== hash) return null;
   if (Date.now() / 1000 - Number(p.get("auth_date") || 0) > maxSoniya) return null;
   const user = JSON.parse(p.get("user") || "{}");
-  return String(user.id) === String(adminId) ? user : null;
+  return [].concat(adminlar).map(String).includes(String(user.id)) ? user : null;
 }
 
 function json(d, status = 200) {
@@ -81,23 +81,49 @@ async function ghIshga(env, inputs, wf = "qolda.yml") {
   return r.status === 204;
 }
 
+// Adminlar: ADMIN_IDS = "bosh_admin,ikkinchi,..." (birinchisi bosh admin: yangi admin qo'shishni u tasdiqlaydi)
+export function adminlar(env) {
+  return String(env.ADMIN_IDS || env.ADMIN_ID || "").split(",").map((x) => Number(x.trim())).filter(Boolean);
+}
+const ism = (f) => [f?.first_name, f?.last_name].filter(Boolean).join(" ") || "Admin";
+
+// Tasdiq tugmasi: "ok:<birinchi>:<soni>[:<adminIdx>.<tugmaXabarId>,...]" — boshqa adminlardagi nusxa tugmalari ham yopiladi
+async function sheriklarniYop(token, env, qism, matn) {
+  const ad = adminlar(env);
+  for (const juft of (qism || "").split(",").filter(Boolean)) {
+    const [i, xid] = juft.split(".").map(Number);
+    if (ad[i] && xid) await tg(token, "editMessageText", { chat_id: ad[i], message_id: xid, text: matn });
+  }
+}
+
 async function webhook(req, env, kod) {
   const b = BRENDLAR[kod];
   const token = env[b.bot];
   if (req.headers.get("x-telegram-bot-api-secret-token") !== (await webhookSirri(token))) return new Response("no", { status: 403 });
   const u = await req.json();
-  const admin = Number(env.ADMIN_ID);
+  const ad = adminlar(env);
   const cb = u.callback_query;
   if (cb) {
     const chat = cb.message?.chat?.id;
-    if (chat !== admin) { await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: "Ruxsat yo'q" }); return new Response("ok"); }
-    const [amal, birinchi, soni] = (cb.data || "").split(":");
+    if (!ad.includes(chat)) { await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: "Ruxsat yo'q" }); return new Response("ok"); }
+    const [amal, birinchi, soni, sheriklar] = (cb.data || "").split(":");
+    if (amal === "adm" || amal === "admno") {  // yangi adminni faqat bosh admin qo'shadi
+      if (chat !== ad[0]) { await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: "Faqat bosh admin" }); return new Response("ok"); }
+      let matn = "❌ Admin qilinmadi";
+      if (amal === "adm") {
+        const ok = await ghIshga(env, { id: String(birinchi) }, "admin_qosh.yml");
+        matn = ok ? "⏳ Admin qo'shilmoqda (1–2 daqiqa). Tayyor bo'lgach unga xabar keladi." : "⚠️ GitHub ishga tushmadi";
+      }
+      await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: matn.slice(0, 190) });
+      await tg(token, "editMessageText", { chat_id: chat, message_id: cb.message.message_id, text: (cb.message.text || "") + "\n\n" + matn });
+      return new Response("ok");
+    }
     if (amal === "ig") {  // botga tashlangan videoni Instagram'ga reels qilib joylash
       const v = cb.message.reply_to_message;
       const akk = b.akkauntlar[Number(birinchi)];
       if (!v?.video || !akk) { await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: "Video topilmadi" }); return new Response("ok"); }
       const ok = await ghIshga(env, { brend: kod === "tb" ? "texnobozor" : "arja", akkaunt: akk[0], file_id: v.video.file_id,
-        izoh: v.caption || "", xabar_id: String(cb.message.message_id) }, "ig_joyla.yml");
+        izoh: v.caption || "", xabar_id: String(cb.message.message_id), chat_id: String(chat) }, "ig_joyla.yml");
       const matn = ok ? `⏳ ${akk[0]} ga reels joylanmoqda… (2–5 daqiqa)` : "⚠️ GitHub ishga tushmadi";
       await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: matn });
       await tg(token, "editMessageText", { chat_id: chat, message_id: cb.message.message_id, text: matn });
@@ -116,11 +142,25 @@ async function webhook(req, env, kod) {
       matn = r.ok ? `✅ ${b.kanal} kanaliga chiqdi` : `⚠️ Chiqmadi: ${r.description || ""}`.slice(0, 190);
     }
     await tg(token, "answerCallbackQuery", { callback_query_id: cb.id, text: matn });
-    if (!matn.startsWith("⚠️")) await tg(token, "editMessageText", { chat_id: chat, message_id: cb.message.message_id, text: matn });
+    if (!matn.startsWith("⚠️")) {
+      await tg(token, "editMessageText", { chat_id: chat, message_id: cb.message.message_id, text: matn });
+      await sheriklarniYop(token, env, sheriklar, `${matn} (${ism(cb.from)})`);
+    }
     return new Response("ok");
   }
   const m = u.message;
-  if (m?.chat?.type === "private" && m.chat.id === admin && m.video) {
+  const admin = m?.chat?.id;
+  if (m?.chat?.type === "private" && !ad.includes(admin)) {  // begona odam: bosh admindan ruxsat so'raladi
+    if (/^\/start/.test(m.text || "") && ad[0]) {
+      const f = m.from || {};
+      await tg(token, "sendMessage", { chat_id: admin, text: "Assalomu alaykum! So'rovingiz adminga yuborildi. Ruxsat berilgach shu yerga xabar keladi." });
+      await tg(token, "sendMessage", { chat_id: ad[0],
+        text: `👤 ${ism(f)}${f.username ? " (@" + f.username + ")" : ""} ${b.nom} botiga kirdi.\nID: ${f.id}\n\nUni ham admin qilaymi? (tasdiqlash so'rovlari unga ham keladi)`,
+        reply_markup: { inline_keyboard: [[{ text: "➕ Admin qilish", callback_data: `adm:${f.id}` }, { text: "❌ Yo'q", callback_data: "admno" }]] } });
+    }
+    return new Response("ok");
+  }
+  if (m?.chat?.type === "private" && m.video) {
     const mb = m.video.file_size ? (m.video.file_size / 1048576).toFixed(1) : "?";
     if (m.video.file_size > 20 * 1048576) {
       await tg(token, "sendMessage", { chat_id: admin, reply_to_message_id: m.message_id,
@@ -134,7 +174,7 @@ async function webhook(req, env, kod) {
       reply_markup: { inline_keyboard: tugmalar } });
     return new Response("ok");
   }
-  if (m?.chat?.type === "private" && m.chat.id === admin) {
+  if (m?.chat?.type === "private") {
     const url = new URL(req.url);
     await tg(token, "sendMessage", {
       chat_id: admin,
@@ -149,7 +189,7 @@ async function api(req, env, url) {
   const kod = url.searchParams.get("b");
   const b = BRENDLAR[kod];
   if (!b) return json({ xato: "brend" }, 400);
-  const user = await initDataTekshir(req.headers.get("x-init-data"), env[b.bot], env.ADMIN_ID);
+  const user = await initDataTekshir(req.headers.get("x-init-data"), env[b.bot], adminlar(env));
   if (!user) return json({ xato: "Ruxsat yo'q" }, 403);
   if (url.pathname === "/api/royxat") return json({ brend: b.nom, kanal: b.kanal, elementlar: await igRoyxat(env, b) });
   if (url.pathname === "/api/yubor" && req.method === "POST") {

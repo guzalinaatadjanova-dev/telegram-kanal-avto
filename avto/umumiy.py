@@ -53,24 +53,41 @@ def tg(bot_token, metod, data=None, files=None, urinish=3):
     return _tg(bot_token, metod, data, files, urinish)
 
 
+def tasdiq_adminlari(t):
+    return [int(x) for x in (t.get("adminlar") or [t.get("admin_id")]) if x]
+
+
 def tasdiqqa_yubor(bot_token, kanal, metod, data, files, t):
+    """Postni har bir adminga yuboradi; tugmalar bir-biriga bog'langan: biri bossa, boshqalarida ham yopiladi."""
     holat = holat_oqi("tasdiq", {"admin": {}, "kutmoqda": {}, "offset": {}})
-    admin = holat["admin"].get(kanal) or t.get("admin_id")
-    if not admin:
-        log(f"{kanal}: admin hali botga '/start {t['kod']}' yozmagan — post kutib turadi")
+    adminlar = tasdiq_adminlari(t)
+    if not adminlar:
+        log(f"{kanal}: tasdiq adminlari belgilanmagan — post kutib turadi")
         return None
-    natija = _tg(bot_token, metod, {**data, "chat_id": admin}, files)
-    if not natija:
-        return None
-    ids = [m["message_id"] for m in natija] if isinstance(natija, list) else [natija["message_id"]]
-    kalit = f"{ids[0]}"
-    tugma = {"inline_keyboard": [[{"text": "✅ Kanalga chiqarish", "callback_data": f"ok:{kalit}:{len(ids)}"},
-                                  {"text": "❌ Bekor", "callback_data": f"no:{kalit}:{len(ids)}"}]]}
-    _tg(bot_token, "sendMessage", {"chat_id": admin, "text": f"⬆️ {kanal} kanaliga chiqaraymi?",
-                                   "reply_to_message_id": ids[0], "reply_markup": json.dumps(tugma)})
-    holat["kutmoqda"][f"{kanal}|{kalit}"] = {"ids": ids, "vaqt": int(time.time())}
+    yuborildi = []  # (admin_idx, admin, ids, tugma_xabar_id)
+    for i, admin in enumerate(adminlar):
+        natija = _tg(bot_token, metod, {**data, "chat_id": admin}, files)
+        if not natija:
+            log(f"{kanal}: admin #{i} ga yuborilmadi (botga /start bosmagan bo'lishi mumkin)")
+            continue
+        ids = [m["message_id"] for m in natija] if isinstance(natija, list) else [natija["message_id"]]
+        tx = _tg(bot_token, "sendMessage", {"chat_id": admin, "text": f"⬆️ {kanal} kanaliga chiqaraymi?",
+                                            "reply_to_message_id": ids[0]})
+        yuborildi.append((i, admin, ids, tx["message_id"] if tx else None))
+    for i, admin, ids, txid in yuborildi:
+        if not txid:
+            continue
+        sher = ",".join(f"{j}.{x}" for j, _, _, x in yuborildi if j != i and x)
+        dum = f"{ids[0]}:{len(ids)}" + (f":{sher}" if sher else "")
+        tugma = {"inline_keyboard": [[{"text": "✅ Kanalga chiqarish", "callback_data": f"ok:{dum}"[:64]},
+                                      {"text": "❌ Bekor", "callback_data": f"no:{dum}"[:64]}]]}
+        _tg(bot_token, "editMessageReplyMarkup", {"chat_id": admin, "message_id": txid, "reply_markup": json.dumps(tugma)})
+        holat["kutmoqda"][f"{kanal}|{admin}|{ids[0]}"] = {"ids": ids, "vaqt": int(time.time())}
     holat_yoz("tasdiq", holat)
-    return natija
+    if not yuborildi:
+        return None
+    ids = yuborildi[0][2]
+    return [{"message_id": x} for x in ids] if len(ids) > 1 else {"message_id": ids[0]}
 
 
 def _tg(bot_token, metod, data=None, files=None, urinish=3):

@@ -154,7 +154,10 @@
   "yoqilgan": true,
   "kod": "tasdiq-ed32e6",
   "kutish_soat": 48,
-  "admin_id": 1743789419
+  "admin_id": 1743789419,
+  "adminlar": [
+   1743789419
+  ]
  },
  "worker_url": "https://kanal-avto.guzalinaatadjanova.workers.dev",
  "texnika_post": {

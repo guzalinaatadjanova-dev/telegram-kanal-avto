@@ -1,0 +1,28 @@
+name: Tasdiq adminini qo'shish (bot tugmasidan)
+on:
+  workflow_dispatch:
+    inputs:
+      id: {required: true}
+concurrency: {group: holat, cancel-in-progress: false}
+permissions: {contents: write, actions: write}
+jobs:
+  qosh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests
+      - run: '[[ "$YANGI_ADMIN" =~ ^[0-9]{5,15}$ ]] && python avto/admin_qosh.py'
+        env:
+          YANGI_ADMIN: ${{ inputs.id }}
+          TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
+          TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
+      - name: Saqlash va worker'ni qayta deploy
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          git config user.name "kanal-avto"; git config user.email "kanal-avto@users.noreply.github.com"
+          git add sozlamalar.json worker/wrangler.toml
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -qm "tasdiq: yangi admin" && git pull -q --rebase && git push -q
+          gh workflow run worker.yml --ref main

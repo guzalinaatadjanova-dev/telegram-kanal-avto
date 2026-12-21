@@ -7,6 +7,7 @@ on:
       file_id: {required: true}
       izoh: {default: ""}
       xabar_id: {default: ""}
+      chat_id: {default: ""}
 permissions: {contents: read}
 jobs:
   yubor:
@@ -24,6 +25,7 @@ jobs:
           FILE_ID: ${{ inputs.file_id }}
           IZOH: ${{ inputs.izoh }}
           XABAR_ID: ${{ inputs.xabar_id }}
+          CHAT_ID: ${{ inputs.chat_id }}
           TG_BOT_ARJA: ${{ secrets.TG_BOT_ARJA }}
           TG_BOT_TB: ${{ secrets.TG_BOT_TB }}
           IG_TOKEN_ARJA_MOBILE: ${{ secrets.IG_TOKEN_ARJA_MOBILE }}
